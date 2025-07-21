@@ -48,7 +48,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">新建任务</h5>
+                    <h5 class="modal-title" id="jobModalTitle">新建任务</h5>
                     <button type="button" class="close" data-dismiss="modal">
                         <span>&times;</span>
                     </button>
@@ -129,19 +129,23 @@
                                 <td>${job.jobGroupName}</td>
                                 <td>${job.cronExpression}</td>
                                 <td>
-                                    <span class="badge ${job.triggerState === 'PAUSED' ? 'badge-warning' : 'badge-success'} mr-1">
-                                        <i class="fas ${job.triggerState === 'PAUSED' ? 'fa-pause' : 'fa-play'}"></i>
-                                        ${job.triggerState === 'PAUSED' ? '已暂停' : '执行中'}
+                                    <span class="badge ${job.status === 'PAUSED' ? 'badge-warning' : 'badge-success'} mr-1">
+                                        <i class="fas ${job.status === 'PAUSED' ? 'fa-pause' : 'fa-play'}"></i>
+                                        ${job.status === 'PAUSED' ? '已暂停' : '执行中'}
                                     </span>
                                 </td>
                                 <td>
-                                    <button class="btn btn-sm btn-info mr-1 pause-btn" onclick="pauseJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.triggerState === 'PAUSED' ? 'style="display:none;"' : ''}>
+                                    <button class="btn btn-sm btn-info mr-1 pause-btn" onclick="pauseJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.status === 'PAUSED' ? 'style="display:none;"' : ''}>
                                         <div class="spinner-border text-light"></div>
                                         <i class="fas fa-pause"></i> 暂停
                                     </button>
-                                    <button class="btn btn-sm btn-success mr-1 resume-btn" onclick="resumeJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.triggerState !== 'PAUSED' ? 'style="display:none;"' : ''}>
+                                    <button class="btn btn-sm btn-success mr-1 resume-btn" onclick="resumeJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.status !== 'PAUSED' ? 'style="display:none;"' : ''}>
                                         <div class="spinner-border text-light"></div>
                                         <i class="fas fa-play"></i> 恢复
+                                    </button>
+                                    <button class="btn btn-sm btn-warning mr-1" onclick="editJob(this, '${job.jobClassName}', '${job.jobGroupName}', '${job.cronExpression}')">
+                                        <div class="spinner-border text-light"></div>
+                                        <i class="fas fa-edit"></i> 更新
                                     </button>
                                     <button class="btn btn-sm btn-danger" onclick="deleteJob(this, '${job.jobClassName}', '${job.jobGroupName}')">
                                         <div class="spinner-border text-light"></div>
@@ -236,6 +240,20 @@
             }
         }
 
+        function editJob(btn, jobName, jobGroupName, cronExpression) {
+            // 设置表单值
+            const $form = $('#jobForm');
+            $form.find('input[name="jobClassName"]').val(jobName).prop('readonly', true);
+            $form.find('input[name="jobGroupName"]').val(jobGroupName).prop('readonly', true);
+            $form.find('input[name="cronExpression"]').val(cronExpression);
+
+            // 修改模态框标题
+            $('#jobModalTitle').text('修改任务');
+
+            // 打开模态框
+            $('#addJobModal').modal('show');
+        }
+
         function saveJob() {
             const $btn = $('.modal-footer .btn-primary');
             setLoading($btn, true);
@@ -247,19 +265,55 @@
                 data: formData,
                 success: function(response) {
                     $('#addJobModal').modal('hide');
-                    setTimeout(() => loadJobs(currentPage), 500);
-                    $('#jobForm')[0].reset();
+                    loadJobs(currentPage);
+                    resetModalForm();
+                    setLoading($btn, false);  // 重置按钮状态
                 },
                 error: function(xhr) {
-                    alert('添加任务失败：' + (xhr.responseText || '服务器错误'));
+                    alert('保存任务失败：' + (xhr.responseText || '服务器错误'));
                     setLoading($btn, false);
                 }
             });
         }
 
-        // 页面加载完成后加载任务列表
+        // 重置模态框表单
+        function resetModalForm() {
+            const $form = $('#jobForm');
+            const $jobClassName = $form.find('input[name="jobClassName"]');
+            const $jobGroupName = $form.find('input[name="jobGroupName"]');
+            const $saveBtn = $('.modal-footer .btn-primary');
+
+            // 重置表单字段
+            $jobClassName.prop('readonly', false).val('');
+            $jobGroupName.prop('readonly', false).val('');
+            $form.find('input[name="cronExpression"]').val('');
+
+            // 重置标题和按钮状态
+            $('#jobModalTitle').text('新建任务');
+            setLoading($saveBtn, false);
+            $saveBtn.prop('disabled', false);
+        }
+
+        // 页面加载完成后的初始化
         $(document).ready(function() {
             loadJobs(1);
+
+            // 监听模态框打开事件
+            $('#addJobModal').on('show.bs.modal', function () {
+                const $saveBtn = $('.modal-footer .btn-primary');
+                setLoading($saveBtn, false);
+                $saveBtn.prop('disabled', false);
+            });
+
+            // 监听模态框关闭事件
+            $('#addJobModal').on('hidden.bs.modal', function () {
+                resetModalForm();
+            });
+
+            // 监听新建任务按钮点击事件
+            $('[data-toggle="modal"][data-target="#addJobModal"]').on('click', function() {
+                resetModalForm();
+            });
         });
     </script>
 </body>
