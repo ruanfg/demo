@@ -57,7 +57,7 @@
                     <form id="jobForm">
                         <div class="form-group">
                             <label>任务类名</label>
-                            <input type="text" class="form-control" name="jobName" required>
+                            <input type="text" class="form-control" name="jobClassName" required>
                         </div>
                         <div class="form-group">
                             <label>任务组名</label>
@@ -80,84 +80,181 @@
 
     <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
     <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.6.0/js/bootstrap.bundle.min.js"></script>
+    <style>
+        .loading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        
+        .spinner-border {
+            width: 1rem;
+            height: 1rem;
+            display: none;
+        }
+        
+        .loading .spinner-border {
+            display: inline-block;
+        }
+    </style>
+
     <script th:inline="javascript">
         let currentPage = 1;
         const pageSize = 10;
 
+        function setLoading(button, isLoading) {
+            if (isLoading) {
+                button.addClass('loading');
+                button.find('.spinner-border').show();
+            } else {
+                button.removeClass('loading');
+                button.find('.spinner-border').hide();
+            }
+        }
+
         function loadJobs(pageNum) {
-            $.get('/job/query', {pageNum: pageNum, pageSize: pageSize}, function(result) {
-                const jobs = result.JobAndTrigger.list;
-                let html = '';
-                jobs.forEach(job => {
-                    html += `
-                        <tr>
-                            <td>${job.jobName}</td>
-                            <td>${job.jobGroup}</td>
-                            <td>${job.cronExpression}</td>
-                            <td>
-                                <span class="badge ${job.triggerState === 'PAUSED' ? 'badge-warning' : 'badge-success'} mr-1">
-                                    <i class="fas ${job.triggerState === 'PAUSED' ? 'fa-pause' : 'fa-play'}"></i>
-                                    ${job.triggerState === 'PAUSED' ? '已暂停' : '执行中'}
-                                </span>
-                            </td>
-                            <td>
-                                <button class="btn btn-sm btn-info mr-1" onclick="pauseJob('${job.jobName}', '${job.jobGroup}')" ${job.triggerState === 'PAUSED' ? 'style="display:none;"' : ''}>
-                                    <i class="fas fa-pause"></i> 暂停
-                                </button>
-                                <button class="btn btn-sm btn-success mr-1" onclick="resumeJob('${job.jobName}', '${job.jobGroup}')" ${job.triggerState !== 'PAUSED' ? 'style="display:none;"' : ''}>
-                                    <i class="fas fa-play"></i> 恢复
-                                </button>
-                                <button class="btn btn-sm btn-danger" onclick="deleteJob('${job.jobName}', '${job.jobGroup}')">
-                                    <i class="fas fa-trash"></i> 删除
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-                $('#jobList').html(html);
-                
-                // 更新分页
-                const total = result.JobAndTrigger.total;
-                const totalPages = Math.ceil(total / pageSize);
-                let paginationHtml = '';
-                for (let i = 1; i <= totalPages; i++) {
-                    paginationHtml += `
-                        <li class="page-item ${i === pageNum ? 'active' : ''}">
-                            <a class="page-link" href="#" onclick="loadJobs(${i})">${i}</a>
-                        </li>
-                    `;
+            const tableBody = $('#jobList');
+            tableBody.html('<tr><td colspan="5" class="text-center"><div class="spinner-border text-primary"></div> 加载中...</td></tr>');
+            
+            $.ajax({
+                url: '/job/query',
+                type: 'GET',
+                data: {pageNum: pageNum, pageSize: pageSize},
+                success: function(result) {
+                    const jobs = result.JobAndTrigger.list;
+                    let html = '';
+                    jobs.forEach(job => {
+                        html += `
+                            <tr>
+                                <td>${job.jobClassName}</td>
+                                <td>${job.jobGroupName}</td>
+                                <td>${job.cronExpression}</td>
+                                <td>
+                                    <span class="badge ${job.triggerState === 'PAUSED' ? 'badge-warning' : 'badge-success'} mr-1">
+                                        <i class="fas ${job.triggerState === 'PAUSED' ? 'fa-pause' : 'fa-play'}"></i>
+                                        ${job.triggerState === 'PAUSED' ? '已暂停' : '执行中'}
+                                    </span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-info mr-1 pause-btn" onclick="pauseJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.triggerState === 'PAUSED' ? 'style="display:none;"' : ''}>
+                                        <div class="spinner-border text-light"></div>
+                                        <i class="fas fa-pause"></i> 暂停
+                                    </button>
+                                    <button class="btn btn-sm btn-success mr-1 resume-btn" onclick="resumeJob(this, '${job.jobClassName}', '${job.jobGroupName}')" ${job.triggerState !== 'PAUSED' ? 'style="display:none;"' : ''}>
+                                        <div class="spinner-border text-light"></div>
+                                        <i class="fas fa-play"></i> 恢复
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteJob(this, '${job.jobClassName}', '${job.jobGroupName}')">
+                                        <div class="spinner-border text-light"></div>
+                                        <i class="fas fa-trash"></i> 删除
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tableBody.html(html);
+                    
+                    // 更新分页
+                    const total = result.JobAndTrigger.total;
+                    const totalPages = Math.ceil(total / pageSize);
+                    let paginationHtml = '';
+                    for (let i = 1; i <= totalPages; i++) {
+                        paginationHtml += `
+                            <li class="page-item ${i === pageNum ? 'active' : ''}">
+                                <a class="page-link" href="#" onclick="loadJobs(${i})">${i}</a>
+                            </li>
+                        `;
+                    }
+                    $('#pagination').html(paginationHtml);
+                },
+                error: function(xhr) {
+                    tableBody.html('<tr><td colspan="5" class="text-center text-danger">加载失败：' + (xhr.responseText || '服务器错误') + '</td></tr>');
                 }
-                $('#pagination').html(paginationHtml);
             });
+        }
+
+        function pauseJob(btn, jobName, jobGroupName) {
+            const $btn = $(btn);
+            const $tr = $btn.closest('tr');
+            setLoading($btn, true);
+            
+            $.ajax({
+                url: '/job/pause',
+                type: 'POST',
+                data: {jobClassName: jobName, jobGroupName: jobGroupName},
+                success: function(response) {
+                    setTimeout(() => {
+                        loadJobs(currentPage);
+                        setLoading($btn, false);
+                    }, 500);
+                },
+                error: function(xhr) {
+                    alert('暂停任务失败：' + (xhr.responseText || '服务器错误'));
+                    setLoading($btn, false);
+                }
+            });
+        }
+
+        function resumeJob(btn, jobName, jobGroupName) {
+            const $btn = $(btn);
+            const $tr = $btn.closest('tr');
+            setLoading($btn, true);
+            
+            $.ajax({
+                url: '/job/resume',
+                type: 'POST',
+                data: {jobClassName: jobName, jobGroupName: jobGroupName},
+                success: function(response) {
+                    setTimeout(() => {
+                        loadJobs(currentPage);
+                        setLoading($btn, false);
+                    }, 500);
+                },
+                error: function(xhr) {
+                    alert('恢复任务失败：' + (xhr.responseText || '服务器错误'));
+                    setLoading($btn, false);
+                }
+            });
+        }
+
+        function deleteJob(btn, jobName, jobGroupName) {
+            if (confirm('确定要删除这个任务吗？')) {
+                const $btn = $(btn);
+                setLoading($btn, true);
+                
+                $.ajax({
+                    url: '/job/delete',
+                    type: 'POST',
+                    data: {jobClassName: jobName, jobGroupName: jobGroupName},
+                    success: function(response) {
+                        setTimeout(() => loadJobs(currentPage), 500);
+                    },
+                    error: function(xhr) {
+                        alert('删除任务失败：' + (xhr.responseText || '服务器错误'));
+                        setLoading($btn, false);
+                    }
+                });
+            }
         }
 
         function saveJob() {
+            const $btn = $('.modal-footer .btn-primary');
+            setLoading($btn, true);
+            
             const formData = $('#jobForm').serialize();
-            $.post('/job/add', formData, function() {
-                $('#addJobModal').modal('hide');
-                loadJobs(currentPage);
-                $('#jobForm')[0].reset();
+            $.ajax({
+                url: '/job/add',
+                type: 'POST',
+                data: formData,
+                success: function(response) {
+                    $('#addJobModal').modal('hide');
+                    setTimeout(() => loadJobs(currentPage), 500);
+                    $('#jobForm')[0].reset();
+                },
+                error: function(xhr) {
+                    alert('添加任务失败：' + (xhr.responseText || '服务器错误'));
+                    setLoading($btn, false);
+                }
             });
-        }
-
-        function pauseJob(jobName, jobGroupName) {
-            $.post('/job/pause', {jobName, jobGroupName}, function() {
-                loadJobs(currentPage);
-            });
-        }
-
-        function resumeJob(jobName, jobGroupName) {
-            $.post('/job/resume', {jobName, jobGroupName}, function() {
-                loadJobs(currentPage);
-            });
-        }
-
-        function deleteJob(jobName, jobGroupName) {
-            if (confirm('确定要删除这个任务吗？')) {
-                $.post('/job/delete', {jobName, jobGroupName}, function() {
-                    loadJobs(currentPage);
-                });
-            }
         }
 
         // 页面加载完成后加载任务列表

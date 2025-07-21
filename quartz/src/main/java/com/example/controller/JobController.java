@@ -27,27 +27,27 @@ public class JobController {
         return (Class<? extends QuartzJobBean>) class1;
     }
 
-    @PostMapping(value = "/addjob")
-    public void addjob(@RequestParam(value = "jobClassName") String jobClassName,
+    @PostMapping(value = "/add")
+    public void addJob(@RequestParam(value = "jobClassName") String jobClassName,
             @RequestParam(value = "jobGroupName") String jobGroupName,
             @RequestParam(value = "cronExpression") String cronExpression) throws Exception {
         qtzManager.addOrUpdateJob(getClass(jobClassName), jobClassName, jobGroupName,
                 cronExpression);
     }
 
-    @PostMapping(value = "/pausejob")
-    public void pausejob(@RequestParam(value = "jobClassName") String jobClassName,
+    @PostMapping(value = "/pause")
+    public void pauseJob(@RequestParam(value = "jobClassName") String jobClassName,
             @RequestParam(value = "jobGroupName") String jobGroupName) throws Exception {
         qtzManager.pauseJob(jobClassName, jobGroupName);
     }
 
-    @PostMapping(value = "/resumejob")
-    public void resumejob(@RequestParam(value = "jobClassName") String jobClassName,
+    @PostMapping(value = "/resume")
+    public void resumeJob(@RequestParam(value = "jobClassName") String jobClassName,
             @RequestParam(value = "jobGroupName") String jobGroupName) throws Exception {
         qtzManager.resumeJob(jobClassName, jobGroupName);
     }
 
-    @PostMapping(value = "/reschedulejob")
+    @PostMapping(value = "/reschedule")
     public void rescheduleJob(@RequestParam(value = "jobClassName") String jobClassName,
             @RequestParam(value = "jobGroupName") String jobGroupName,
             @RequestParam(value = "cronExpression") String cronExpression) throws Exception {
@@ -55,17 +55,17 @@ public class JobController {
                 cronExpression);
     }
 
-    @PostMapping(value = "/deletejob")
-    public void deletejob(@RequestParam(value = "jobClassName") String jobClassName,
+    @PostMapping(value = "/delete")
+    public void deleteJob(@RequestParam(value = "jobClassName") String jobClassName,
             @RequestParam(value = "jobGroupName") String jobGroupName) throws Exception {
         qtzManager.deleteJob(jobClassName, jobGroupName);
     }
 
-    @GetMapping(value = "/queryjob")
-    public Map<String, Object> queryjob(@RequestParam(value = "pageNum") Integer pageNum,
+    @GetMapping(value = "/query")
+    public Map<String, Object> queryJob(@RequestParam(value = "pageNum") Integer pageNum,
             @RequestParam(value = "pageSize") Integer pageSize) {
         PageInfo<JobDetails> jobAndTrigger = qtzManager.queryAllJobBean(pageNum, pageSize);
-        Map<String, Object> map = new HashMap<String, Object>();
+        Map<String, Object> map = new HashMap<>();
         map.put("JobAndTrigger", jobAndTrigger);
         map.put("number", jobAndTrigger.getTotal());
         return map;
