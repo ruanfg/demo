@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
 import org.quartz.DateBuilder;
@@ -18,6 +19,7 @@ import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
+import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.SimpleScheduleBuilder;
@@ -25,9 +27,9 @@ import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
 import org.quartz.impl.matchers.GroupMatcher;
-import org.springframework.scheduling.quartz.QuartzJobBean;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class QuartzManager {
@@ -42,8 +44,8 @@ public class QuartzManager {
      * @param jobGroupName 任务组名称
      * @param jobCron      cron表达式
      */
-    public void addOrUpdateJob(Class<? extends QuartzJobBean> jobClass, String jobName,
-            String jobGroupName, String jobCron) {
+    public void addOrUpdateJob(Class<? extends Job> jobClass, String jobName, String jobGroupName,
+            String jobCron) {
         try {
             TriggerKey triggerKey = TriggerKey.triggerKey(jobName, jobGroupName);
             CronTrigger trigger = (CronTrigger) scheduler.getTrigger(triggerKey);
@@ -68,7 +70,7 @@ public class QuartzManager {
      * @param jobGroupName 任务组名
      * @param jobCron      cron表达式(如：0/5 * * * * ? )
      */
-    public void addJob(Class<? extends QuartzJobBean> jobClass, String jobName, String jobGroupName,
+    public void addJob(Class<? extends Job> jobClass, String jobName, String jobGroupName,
             String jobCron) {
         try {
             JobDetail jobDetail = JobBuilder.newJob(jobClass).withIdentity(jobName, jobGroupName)
@@ -81,16 +83,21 @@ public class QuartzManager {
             if (!scheduler.isShutdown()) {
                 scheduler.start();
             }
+        } catch (ObjectAlreadyExistsException e) {
+            log.info("[Quartz] {} has been loaded, group is {}, cron: {}", jobName, jobGroupName,
+                    jobCron);
         } catch (SchedulerException e) {
             e.printStackTrace();
         }
     }
 
     /**
-     * @param jobClass
-     * @param jobName
-     * @param jobGroupName
-     * @param jobTime
+     * 增加一个job
+     *
+     * @param jobClass     任务实现类
+     * @param jobName      任务名称
+     * @param jobGroupName 任务组名
+     * @param jobTime      任务执行时间间隔（单位：秒）
      */
     public void addJob(Class<? extends Job> jobClass, String jobName, String jobGroupName,
             int jobTime) {
@@ -156,8 +163,8 @@ public class QuartzManager {
     /**
      * 暂停一个job
      *
-     * @param jobName
-     * @param jobGroupName
+     * @param jobName      任务名称
+     * @param jobGroupName 任务组名
      */
     public void pauseJob(String jobName, String jobGroupName) {
         try {
@@ -171,8 +178,8 @@ public class QuartzManager {
     /**
      * 恢复一个job
      *
-     * @param jobName
-     * @param jobGroupName
+     * @param jobName      任务名称
+     * @param jobGroupName 任务组名
      */
     public void resumeJob(String jobName, String jobGroupName) {
         try {
@@ -186,8 +193,8 @@ public class QuartzManager {
     /**
      * 立即执行一个job
      *
-     * @param jobName
-     * @param jobGroupName
+     * @param jobName      任务名称
+     * @param jobGroupName 任务组名
      */
     public void runAJobNow(String jobName, String jobGroupName) {
         try {
@@ -209,8 +216,7 @@ public class QuartzManager {
                 List<? extends Trigger> triggers = scheduler.getTriggersOfJob(jobKey);
                 for (Trigger trigger : triggers) {
                     JobDetails jobDetails = new JobDetails();
-                    if (trigger instanceof CronTrigger) {
-                        CronTrigger cronTrigger = (CronTrigger) trigger;
+                    if (trigger instanceof CronTrigger cronTrigger) {
                         jobDetails.setCronExpression(cronTrigger.getCronExpression());
                         jobDetails.setTimeZone(cronTrigger.getTimeZone().getDisplayName());
                     }
@@ -219,7 +225,8 @@ public class QuartzManager {
                     jobDetails.setJobGroupName(jobKey.getGroup());
                     jobDetails.setJobName(jobKey.getName());
                     jobDetails.setStartTime(trigger.getStartTime());
-                    jobDetails.setJobClassName(scheduler.getJobDetail(jobKey).getJobClass().getName());
+                    jobDetails.setJobClassName(
+                            scheduler.getJobDetail(jobKey).getJobClass().getName());
                     jobDetails.setNextFireTime(trigger.getNextFireTime());
                     jobDetails.setPreviousFireTime(trigger.getPreviousFireTime());
                     jobDetails.setStatus(scheduler.getTriggerState(trigger.getKey()).name());
@@ -235,33 +242,18 @@ public class QuartzManager {
     /**
      * 获取所有计划中的任务列表
      *
-     * @return
+     * @return 任务列表
      */
-    public List<Map<String, Object>> queryAllJob() {
-        List<Map<String, Object>> jobList = null;
-        try {
-            GroupMatcher<JobKey> matcher = GroupMatcher.anyJobGroup();
-            Set<JobKey> jobKeys = scheduler.getJobKeys(matcher);
-            jobList = new ArrayList<>();
-            for (JobKey jobKey : jobKeys) {
-                List<? extends Trigger> triggers = scheduler.getTriggersOfJob(jobKey);
-                for (Trigger trigger : triggers) {
-                    Map<String, Object> map = new HashMap<>();
-                    map.put("jobName", jobKey.getName());
-                    map.put("jobGroupName", jobKey.getGroup());
-                    map.put("description", "trigger:" + trigger.getKey());
-                    Trigger.TriggerState triggerState = scheduler.getTriggerState(trigger.getKey());
-                    map.put("jobStatus", triggerState.name());
-                    if (trigger instanceof CronTrigger) {
-                        CronTrigger cronTrigger = (CronTrigger) trigger;
-                        String cronExpression = cronTrigger.getCronExpression();
-                        map.put("jobTime", cronExpression);
-                    }
-                    jobList.add(map);
-                }
+    public List<Map<String, Object>> queryAllJob() throws SchedulerException {
+        GroupMatcher<JobKey> matcher = GroupMatcher.anyJobGroup();
+        Set<JobKey> jobKeys = scheduler.getJobKeys(matcher);
+        List<Map<String, Object>> jobList = new ArrayList<>();
+        for (JobKey jobKey : jobKeys) {
+            List<? extends Trigger> triggers = scheduler.getTriggersOfJob(jobKey);
+            for (Trigger trigger : triggers) {
+                Map<String, Object> map = convertToJobMap(jobKey, trigger);
+                jobList.add(map);
             }
-        } catch (SchedulerException e) {
-            e.printStackTrace();
         }
         return jobList;
     }
@@ -269,33 +261,35 @@ public class QuartzManager {
     /**
      * 获取所有正在运行的job
      *
-     * @return
+     * @return 正在运行的任务列表
      */
-    public List<Map<String, Object>> queryRunJon() {
-        List<Map<String, Object>> jobList = null;
-        try {
-            List<JobExecutionContext> executingJobs = scheduler.getCurrentlyExecutingJobs();
-            jobList = new ArrayList<>(executingJobs.size());
-            for (JobExecutionContext executingJob : executingJobs) {
-                Map<String, Object> map = new HashMap<>();
-                JobDetail jobDetail = executingJob.getJobDetail();
-                JobKey jobKey = jobDetail.getKey();
-                Trigger trigger = executingJob.getTrigger();
-                map.put("jobName", jobKey.getName());
-                map.put("jobGroupName", jobKey.getGroup());
-                map.put("description", "trigger:" + trigger.getKey());
-                Trigger.TriggerState triggerState = scheduler.getTriggerState(trigger.getKey());
-                map.put("jobStatus", triggerState.name());
-                if (trigger instanceof CronTrigger) {
-                    CronTrigger cronTrigger = (CronTrigger) trigger;
-                    String cronExpression = cronTrigger.getCronExpression();
-                    map.put("jobTime", cronExpression);
-                }
-                jobList.add(map);
-            }
-        } catch (SchedulerException e) {
-            e.printStackTrace();
+    public List<Map<String, Object>> queryRunJon() throws SchedulerException {
+        List<JobExecutionContext> executingJobs = scheduler.getCurrentlyExecutingJobs();
+        List<Map<String, Object>> jobList = new ArrayList<>(executingJobs.size());
+        for (JobExecutionContext executingJob : executingJobs) {
+            JobDetail jobDetail = executingJob.getJobDetail();
+            JobKey jobKey = jobDetail.getKey();
+            Trigger trigger = executingJob.getTrigger();
+            Map<String, Object> map = convertToJobMap(jobKey, trigger);
+            jobList.add(map);
         }
         return jobList;
     }
+
+    private Map<String, Object> convertToJobMap(JobKey jobKey, Trigger trigger)
+            throws SchedulerException {
+        Map<String, Object> map = new HashMap<>();
+        map.put("jobName", jobKey.getName());
+        map.put("jobGroupName", jobKey.getGroup());
+        map.put("description", "trigger:" + trigger.getKey());
+        Trigger.TriggerState triggerState = scheduler.getTriggerState(trigger.getKey());
+        map.put("jobStatus", triggerState.name());
+        if (trigger instanceof CronTrigger cronTrigger) {
+            String cronExpression = cronTrigger.getCronExpression();
+            map.put("jobTime", cronExpression);
+        }
+        return map;
+    }
+
+
 }

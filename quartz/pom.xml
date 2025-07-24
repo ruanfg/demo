@@ -15,9 +15,11 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <mybatis-plus.version>3.5.12</mybatis-plus.version>
+    <pagehelper.version>1.4.6</pagehelper.version>
   </properties>
 
   <dependencies>
+    <!-- Spring Boot 相关依赖 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter</artifactId>
@@ -34,15 +36,33 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-quartz</artifactId>
     </dependency>
+
+    <!-- Spring Cloud 相关依赖 -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.alibaba.cloud</groupId>
+      <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>com.alibaba.nacos</groupId>
+          <artifactId>logback-adapter</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <!-- 数据库相关依赖 -->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
     </dependency>
-
     <dependency>
       <groupId>com.github.pagehelper</groupId>
       <artifactId>pagehelper-spring-boot-starter</artifactId>
-      <version>1.4.6</version>
+      <version>${pagehelper.version}</version>
     </dependency>
     <dependency>
       <groupId>com.baomidou</groupId>
