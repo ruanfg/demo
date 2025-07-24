@@ -1,0 +1,10 @@
+spring:
+  config:
+    import:
+      - nacos:application.yaml?group=nacos
+  nacos:
+    config:
+      enabled: true
+      server-addr: 127.0.1:8848
+      username: nacos
+      password: nacos
